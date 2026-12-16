@@ -14177,6 +14177,12 @@ class Component extends DCLogic {
           function (v) { self.op('set ' + tid + ' label style → ' + v, function (r) { if (v && v !== '800') r.territories[tid].labelWeight = v; else delete r.territories[tid].labelWeight; }); }),
         tf('tlabs', 'Label size (0.7–1.6, blank = 1)', t.labelScale != null ? String(t.labelScale) : '', function (v) { v = String(v || '').trim(); var nv = parseFloat(v); if (v && !(nv >= 0.7 && nv <= 1.6)) { window.alert('Use a number from 0.7 to 1.6, or leave blank.'); return; }
           self.op('set ' + tid + ' label size → ' + (v || 'default'), function (r) { if (v && nv !== 1) r.territories[tid].labelScale = nv; else delete r.territories[tid].labelScale; }); }),
+        /* LABEL POSITION — the automatic placer keeps labels off pins, and a narrow territory full of
+           them gets its label pushed out to sea. Naming one of the territory's own states sets the
+           label at that state's centre (the owned half, for a split state). Blank = automatic. */
+        sf('tlabat', 'Label sits over', String(t.labelState || ''), [{ v: '', label: 'Automatic (best clear spot)' }].concat((t.states || []).filter(function (c) { return /^[A-Z]{2}$/.test(c); }).map(function (c) {
+            var h = (t.stateParts || {})[c]; return { v: c, label: c + (h && h !== 'whole' ? ' (' + h + ')' : '') }; })),
+          function (v) { self.op('set ' + tid + ' label position → ' + (v || 'automatic'), function (r) { if (v) r.territories[tid].labelState = v; else delete r.territories[tid].labelState; }); }),
         tf('temail', 'Team email', t.email, function (v) { self.op('set ' + tid + ' email', function (r) { r.territories[tid].email = v; }); })
       ];
       /* THE STATES A TERRITORY INCLUDES — picked, never typed (Rule 7). Every code any territory
@@ -14184,8 +14190,8 @@ class Component extends DCLogic {
          another territory's show its code so a clash is visible before it is made. A state on
          the list gets a part picker, written to territories[tid].stateParts[code] — the same
          closed set of regions (REGIONS) every other coverage record uses. PA and CA are the
-         shared states: each half belongs to one territory. The map OUTLINE is geometry from the
-         KML and does not follow this list. */
+         shared states: each half belongs to one territory. The map OUTLINE follows this list: a
+         territory whose states differ from its KML outline is redrawn from them (map-core/27.js). */
       (function () {
         var T = rec.territories, own = (t.states || []).slice(), parts = t.stateParts || {}, owner = {};
         var all = {}; Object.keys(T).forEach(function (k) { (T[k].states || []).forEach(function (c) { all[c] = 1; if (k !== tid) (owner[c] = owner[c] || []).push(k); }); });
