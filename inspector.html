@@ -16,6 +16,12 @@ a{color:#0D4C8F}a:hover{color:#2E6DA4}
 </style>
 <script>
 /* a rule that could not read its files has checked nothing: say so instead of "clean" (19 Dec 2026) */
+/* THE PUBLISHED INSPECTOR HAS NO SOURCE FILES. The code cards read the project's .js / .dc.html
+   files; the website holds only the built pages, so there every read fails. When a scan could read
+   none of its files, the card says where code is checked instead of listing every file as missing
+   (19 Dec 2026). The data checks come from the server and run anywhere. */
+function codeOffline(p) { var u = (window.W5GUARD && W5GUARD.unreadFiles) ? W5GUARD.unreadFiles().length : 0; return !!p && u > 0 && (!p.scanned || u >= p.scanned); }
+function localOnly(out, k) { out[k + 'Status'] = 'checked on the local copy only \u00b7 open the Inspector at localhost:3001 (the website holds no source files)'; out[k + 'Color'] = '#8a97a6'; out[k + 'Bg'] = '#ffffff'; out[k + 'Bd'] = '#dde5ee'; return out; }
 function notChecked(p, s) { var u = (window.W5GUARD && W5GUARD.unreadFiles) ? W5GUARD.unreadFiles() : []; return u.length ? 'NOT CHECKED \u00b7 ' + u.length + ' file(s) could not be read' : s; }
 /* server ADDRESS only — no data lives here (server-only build; baked seed removed) */
 (function(){try{var CFG={endpoint:'https://script.google.com/macros/s/AKfycbwdmBdhq1bvKMlSDC9DQfOT7dFqgM8Z9HNCR2cqbMHr-VWtRYsWFClL75cVriIXnBXD/exec',token:'w5eng-3f9a2c81d4b6',adminEndpoint:'https://script.google.com/a/macros/w5engineering.com/s/AKfycbylwKKcfZ543KX0qT6vvJ4AhjGc0VMI70VQooAoptCLXDgryKDKt8rtiCO2g8UTol3d/exec'};var cur={};try{cur=JSON.parse(localStorage.getItem('w5db:server')||'{}');}catch(e){}if(cur.endpoint!==CFG.endpoint||cur.token!==CFG.token||cur.adminEndpoint!==CFG.adminEndpoint){localStorage.setItem('w5db:server',JSON.stringify(Object.assign({actor:'inspector'},cur,CFG)));}}catch(e){}})();</script>
@@ -636,6 +642,7 @@ class Component extends DCLogic {
     if (!p) return out;
     if (p.running) { out.cxStatus = 'checking\u2026'; return out; }
     if (p.error) { out.cxStatus = p.error; out.cxColor = '#b3261e'; out.cxBg = '#fdecec'; out.cxBd = '#eec7c4'; return out; }
+    if (codeOffline(p)) return localOnly(out, 'cx');
     var live = (p.violations || []).filter(function (v) { return v.severity !== 'note'; });
     /* the browser's message, turned into the likely human cause */
     var cause = function (msg, text) { msg = String(msg || ''); text = String(text || '');
@@ -671,6 +678,7 @@ class Component extends DCLogic {
     if (!p) return out;
     if (p.running) { out.r2Status = 'scanning…'; return out; }
     if (p.error) { out.r2Status = p.error; out.r2Color = '#b3261e'; out.r2Bg = '#fdecec'; out.r2Bd = '#eec7c4'; return out; }
+    if (codeOffline(p)) return localOnly(out, 'r2');
     var live = (p.violations || []).filter(function (v) { return v.severity !== 'note'; });
     var notes = (p.violations || []).filter(function (v) { return v.severity === 'note'; });
     var byFile = {};
@@ -724,6 +732,7 @@ class Component extends DCLogic {
     if (!p) return out;
     if (p.running) { out.r4Status = 'scanning…'; return out; }
     if (p.error) { out.r4Status = p.error; out.r4Color = '#b3261e'; out.r4Bg = '#fdecec'; out.r4Bd = '#eec7c4'; return out; }
+    if (codeOffline(p)) return localOnly(out, 'r4');
     var live = (p.violations || []).filter(function (v) { return v.severity !== 'note'; });
     var notes = (p.violations || []).filter(function (v) { return v.severity === 'note'; });
     var byFile = {};
@@ -803,6 +812,7 @@ class Component extends DCLogic {
     if (!p) return out;
     if (p.running) { out.r6Status = 'scanning…'; return out; }
     if (p.error) { out.r6Status = p.error; out.r6Color = '#b3261e'; out.r6Bg = '#fdecec'; out.r6Bd = '#eec7c4'; return out; }
+    if (codeOffline(p)) return localOnly(out, 'r6');
     var live = (p.violations || []).filter(function (v) { return v.severity !== 'note'; });
     out.r6Rows = live.map(function (v) { var g = self.fixGuide(v.kind, v.match, v.file); return { file: v.file, at: v.line ? ':' + v.line : '', match: v.match, text: v.text || '', fixWhat: g.what, fixWhere: g.where, fixHow: g.how }; });
     out.hasR6 = live.length > 0;
@@ -825,6 +835,7 @@ class Component extends DCLogic {
     if (!p) return out;
     if (p.running) { out.r10Status = 'scanning\u2026'; return out; }
     if (p.error) { out.r10Status = p.error; out.r10Color = '#b3261e'; out.r10Bg = '#fdecec'; out.r10Bd = '#eec7c4'; return out; }
+    if (codeOffline(p)) return localOnly(out, 'r10');
     var live = (p.violations || []).filter(function (v) { return v.severity !== 'note'; });
     out.r10Rows = live.map(function (v) { var g = self.fixGuide(v.kind, v.match, v.file); return { file: v.file, line: v.line, match: v.match, fixWhat: g.what, fixWhere: g.where, fixHow: g.how }; });
     out.hasR10 = live.length > 0; out.r10Clean = !live.length;
@@ -842,6 +853,7 @@ class Component extends DCLogic {
     if (!p) return out;
     if (p.running) { out.r9Status = 'scanning…'; return out; }
     if (p.error) { out.r9Status = p.error; out.r9Color = '#b3261e'; out.r9Bg = '#fdecec'; out.r9Bd = '#eec7c4'; return out; }
+    if (codeOffline(p)) return localOnly(out, 'r9');
     var all = p.violations || [], live = all.filter(function (v) { return v.severity !== 'note'; }), notes = all.filter(function (v) { return v.severity === 'note'; });
     out.r9Rows = live.map(function (v) { var g = self.fixGuide(v.kind, v.match, v.file); return { file: v.file, at: v.line ? ':' + v.line : '', match: v.match, text: v.text || '', fixWhat: g.what, fixWhere: g.where, fixHow: g.how }; });
     out.hasR9 = live.length > 0;
@@ -864,6 +876,7 @@ class Component extends DCLogic {
     if (!p) return out;
     if (p.running) { out.r7Status = 'scanning…'; return out; }
     if (p.error) { out.r7Status = p.error; out.r7Color = '#b3261e'; out.r7Bg = '#fdecec'; out.r7Bd = '#eec7c4'; return out; }
+    if (codeOffline(p)) return localOnly(out, 'r7');
     var live = (p.violations || []).filter(function (v) { return v.severity !== 'note'; });
     var byFile = {};
     live.forEach(function (v) { (byFile[v.file] = byFile[v.file] || []).push(v); });
@@ -892,6 +905,7 @@ class Component extends DCLogic {
     if (!p) return out;
     if (p.running) { out.r5Status = 'scanning\u2026'; return out; }
     if (p.error) { out.r5Status = p.error; out.r5Color = '#b3261e'; out.r5Bg = '#fdecec'; out.r5Bd = '#eec7c4'; return out; }
+    if (codeOffline(p)) return localOnly(out, 'r5');
     var live = (p.violations || []).filter(function (v) { return v.severity !== 'note'; });
     var notes = (p.violations || []).filter(function (v) { return v.severity === 'note'; });
     var byFile = {};
@@ -969,6 +983,7 @@ class Component extends DCLogic {
     if (!p) return out;
     if (p.running) { out.purityStatus = 'scanning…'; return out; }
     if (p.error) { out.purityStatus = p.error; out.purityColor = '#b3261e'; return out; }
+    if (codeOffline(p)) return localOnly(out, 'purity');
     var live = (p.violations || []).filter(function (v) { return v.severity !== 'note'; });
     var byFile = {};
     live.forEach(function (v) { (byFile[v.file] = byFile[v.file] || []).push(v); });
@@ -1188,7 +1203,8 @@ class Component extends DCLogic {
     var badRole = A.filter(function (a) { return a.roleId && !RD[a.roleId]; }).map(function (a) { return nameOf(a.personId) + ' → undefined role "' + a.roleId + '"' + (a.territoryId ? ' @ ' + a.territoryId : ''); });
     add('err', 'Undefined role ids', 'role is not in the registry', badRole);
     var seen = {}, dupes = [];
-    Object.values(P).forEach(function (p) { var k = p.name.toLowerCase().trim(); if (seen[k]) dupes.push(p.name + ' (' + seen[k] + ' + ' + p.id + ')'); else seen[k] = p.id; });
+    /* a test account (people[k].testAccount) shares its owner's name on purpose */
+    Object.values(P).forEach(function (p) { if (p.testAccount) return; var k = p.name.toLowerCase().trim(); if (seen[k]) dupes.push(p.name + ' (' + seen[k] + ' + ' + p.id + ')'); else seen[k] = p.id; });
     add('err', 'Duplicate person names', 'two records for one human drift apart', dupes);
     var key = {}, dupA = [];
     /* identity comes from the write guard, never restated here: the two must agree or the
@@ -1253,7 +1269,7 @@ class Component extends DCLogic {
                   fixTip: only.length ? 'Merge into one row that keeps ' + only.join(', ') + ' \u2014 staged' : 'Keep one row, delete the identical copies \u2014 staged' });
     });
     add('err', 'Duplicate assignment rows', 'same identity twice \u2014 each row says whether the twins match, differ, or conflict', dupA);
-    var noAss = Object.values(P).filter(function (p) { return (p.active !== false) && !(byPerson[p.id] || []).some(function (a) { return a.state === 'active'; }); }).map(function (p) { return p.name + ' (' + (p.org || '?') + ')'; });
+    var noAss = Object.values(P).filter(function (p) { return (p.active !== false) && !p.testAccount && !(byPerson[p.id] || []).some(function (a) { return a.state === 'active'; }); }).map(function (p) { return p.name + ' (' + (p.org || '?') + ')'; });
     add('warn', 'Active people with no active assignments', 'they appear in no roster or view', noAss);
     var noEmail = Object.values(P).filter(function (p) { return p.active !== false && p.org === 'w5' && !p.email; }).map(function (p) { return p.name; });
     add('warn', 'W5 people missing email', 'contact sheets and CSV matching rely on it', noEmail);
