@@ -1572,6 +1572,7 @@ window.W5FB_WB_AREAS = [
                   <b style="color:#e8eef5">{{ d.title }}</b>
                   <span style="color:#7f93a8">{{ d.meta }}</span>
                   <span style="font-size:10.5px;font-weight:800;color:{{ d.pubFg }}">{{ d.pubT }}</span>
+                  <sc-if value="{{ d.needT }}" hint-placeholder-val="{{ false }}"><span onClick="{{ d.mkT }}" title="Google limits how many of its picture links a page can show at once, so most thumbnails stay blank. This keeps a small copy of each picture in the document record (staged, then Push)." style="cursor:pointer;font-size:11px;font-weight:700;color:#fff;background:#2E6DA4;border-radius:6px;padding:3px 9px">{{ d.mkTT }}</span></sc-if>
                   <a href="{{ d.url }}" target="_blank" rel="noopener" style="margin-left:auto;font-size:11.5px;color:#8fc1ff">open PDF ↗</a>
                   <div style="flex:1 1 100%;display:flex;gap:5px;overflow-x:auto;padding-top:2px">
                     <sc-for list="{{ d.thumbs }}" as="t" hint-placeholder-count="0">{{ t.el }}</sc-for>
@@ -6962,10 +6963,13 @@ class Component extends DCLogic {
     var url = function (id, w) { return 'https://lh3.googleusercontent.com/d/' + id + (w ? '=w' + w : ''); };
     var o = { docNone: !D.length, docPick: function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) self.docRead(f); },
       docRows: D.map(function (d) { var mb = d.bytes ? (d.bytes / 1048576).toFixed(1) + ' MB \u00b7 ' : '';
-        return { title: d.title || d.file || d.id, meta: d.id + ' \u00b7 ' + mb + (d.pages || '?') + ' pages \u00b7 ' + (d.images || []).length + ' pictures \u00b7 ' + new Date(d.at || 0).toLocaleDateString(),
+        return { title: d.title || d.file || d.id, meta: d.id + ' \u00b7 ' + mb + (d.pages || '?') + ' pages \u00b7 ' + (d.images || []).length + ' pictures \u00b7 ' + new Date(d.at || 0).toLocaleDateString() + (self._thumbMsg ? ' \u00b7 ' + self._thumbMsg : ''),
           pubT: d.public ? (d.shared ? 'PUBLIC' : 'PUBLIC \u00b7 NOT SHARED') : 'INTERNAL', pubFg: d.public ? (d.shared ? '#7fd1a8' : '#f2b23e') : '#9fb3c8',
           url: 'https://drive.google.com/file/d/' + d.driveId + '/view',
-          thumbs: (d.images || []).slice(0, 24).map(function (m) { return { el: React.createElement('img', { key: m.id, src: url(m.driveId, 160), alt: '', title: 'p.' + m.page + (m.caption ? ' \u00b7 ' + m.caption : ''), style: { height: 44, borderRadius: 4, background: '#fff', flex: 'none' } }), title: 'p.' + m.page + (m.caption ? ' \u00b7 ' + m.caption : '') + ((m.partnerIds || []).length ? ' \u00b7 ' + m.partnerIds.map(function (k) { return (PT[k] || {}).name || k; }).join(', ') : '') }; }) }; }) };
+          needT: (d.images || []).some(function (m) { return !m.thumb; }) && !(self._thumbing === d.id),
+          mkTT: self._thumbing === d.id ? 'making small copies\u2026' : '\u21bb make small copies of ' + (d.images || []).filter(function (m) { return !m.thumb; }).length + ' pictures',
+          mkT: function () { self.docThumbs(d.id); },
+          thumbs: (d.images || []).slice(0, 24).map(function (m) { return { el: React.createElement('img', { key: m.id, src: m.thumb || url(m.driveId, 160), alt: '', title: 'p.' + m.page + (m.caption ? ' \u00b7 ' + m.caption : ''), style: { height: 44, borderRadius: 4, background: '#fff', flex: 'none' } }), title: 'p.' + m.page + (m.caption ? ' \u00b7 ' + m.caption : '') + ((m.partnerIds || []).length ? ' \u00b7 ' + m.partnerIds.map(function (k) { return (PT[k] || {}).name || k; }).join(', ') : '') }; }) }; }) };
     o.dvShow = !!dv; o.dvBusy = !!(dv && dv.busy); o.dvBusyT = dv && dv.busy || ''; o.dvPct = dv && dv.prog && dv.prog.of ? Math.round(100 * dv.prog.n / dv.prog.of) + '%' : '4%'; o.dvHasErr = !!(dv && dv.err); o.dvErr = dv && dv.err || '';
     o.dvDone = !!(dv && dv.done); o.dvDoneT = dv && dv.done || '';
     o.dvReady = !!(dv && dv.imgs && !dv.storing);
@@ -7023,6 +7027,39 @@ class Component extends DCLogic {
       res({ dataUrl: alpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85), w: w, h: h, ext: alpha ? 'png' : 'jpg' }); };
       img.onerror = function () { res(null); }; img.src = src; });
   }
+  /* SMALL COPIES (21 Dec 2026): a ~240px JPEG kept in the document record, so the Workbench never
+     depends on Google's throttled picture links to show a thumbnail */
+  docThumb(src) {
+    return new Promise(function (res) { var img = new Image(); img.onload = function () {
+      var s = Math.min(1, 240 / Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width * s)), h = Math.max(1, Math.round(img.height * s)), c = document.createElement('canvas'); c.width = w; c.height = h;
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+      res(c.toDataURL('image/jpeg', 0.72)); };
+      img.onerror = function () { res(null); }; img.src = src; });
+  }
+  docThumbs(docId) {
+    var self = this, rec = this.rec(), D = ((rec.generalExtras || {}).documents) || [], doc = D.find(function (x) { return x && x.id === docId; });
+    if (!doc || this._thumbing) return;
+    var need = (doc.images || []).filter(function (m) { return m && !m.thumb && m.driveId; });
+    if (!need.length) return;
+    if (!self.grantFor('thumbs:' + docId, 900000)) return;
+    self._thumbing = docId; self.forceUpdate();
+    var made = {}, failed = 0, batches = [];
+    for (var i = 0; i < need.length; i += 6) batches.push(need.slice(i, i + 6));
+    var run = batches.reduce(function (pr, bt) { return pr.then(function () {
+      return self.portalCall('doc-thumbsrc', { ids: bt.map(function (m) { return m.driveId; }) }).then(function (r) {
+        if (!r || !r.ok) { if (r && /unknown/.test(r.error || '')) throw new Error('This needs the new Code.gs deployed.'); failed += bt.length; return; }
+        return Promise.all((r.files || []).map(function (f) { if (!f.dataUrl) { failed++; return null; }
+          return self.docThumb(f.dataUrl).then(function (t) { if (t) made[f.id] = t; else failed++; }); })); }); }); }, Promise.resolve());
+    run.then(function () {
+      var n = Object.keys(made).length;
+      if (n) self.op('document ' + docId + ' \u00b7 small copies of ' + n + ' pictures', function (rr) {
+        var ge = rr.generalExtras = rr.generalExtras || {};
+        ge.documents = (ge.documents || []).map(function (x) { if (!x || x.id !== docId) return x;
+          return Object.assign({}, x, { images: (x.images || []).map(function (m) { return made[m.driveId] && !m.thumb ? Object.assign({}, m, { thumb: made[m.driveId] }) : m; }) }); });
+      }, false, 'thumbs:' + docId);
+      self._thumbing = null; self._thumbMsg = n + ' small copies made' + (failed ? ', ' + failed + ' could not be read' : '') + ' \u2014 staged, press Push.'; self.forceUpdate();
+    }).catch(function (e) { self._thumbing = null; self._thumbMsg = String(e && e.message || e).slice(0, 160); self.forceUpdate(); });
+  }
   docStore() {
     var self = this, dv = this._dv; if (!dv || !dv.imgs || dv.storing) return;
     var rec = this.rec(), ex = ((rec.generalExtras || {}).documents) || [];
@@ -7042,9 +7079,9 @@ class Component extends DCLogic {
         var worker = function () {
           if (i >= keep.length) return Promise.resolve();
           var ix = i++, it = keep[ix];
-          return self.docShrink(it.src).then(function (sm) { if (!sm) return null;
+          return Promise.all([self.docShrink(it.src), self.docThumb(it.src)]).then(function (two) { var sm = two[0], th = two[1]; if (!sm) return null;
             return self.portalCall('doc-image', { folderId: r.folderId, name: docId + '-p' + it.page + '-' + (ix + 1) + '.' + sm.ext, dataUrl: sm.dataUrl, public: !!dv.pub }).then(function (r2) {
-              if (r2 && r2.ok) { res[ix] = { driveId: r2.driveId, page: it.page, w: sm.w, h: sm.h, caption: String(it.cap || '').trim(), partnerIds: it.pk ? [it.pk] : [] }; if (!r2.shared) shared = false; } else failed++; }); })
+              if (r2 && r2.ok) { res[ix] = { driveId: r2.driveId, thumb: th || undefined, page: it.page, w: sm.w, h: sm.h, caption: String(it.cap || '').trim(), partnerIds: it.pk ? [it.pk] : [] }; if (!r2.shared) shared = false; } else failed++; }); })
             .catch(function () { failed++; })
             .then(function () { done++; dv.prog = { n: done, of: keep.length }; dv.busy = 'Sending pictures \u00b7 ' + done + ' of ' + keep.length; self.forceUpdate(); return worker(); }); };
         return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
