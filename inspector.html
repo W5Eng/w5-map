@@ -1359,6 +1359,10 @@ class Component extends DCLogic {
         /* W5 does not contract with itself — for its own line the absence IS the record */
         flag = 'W5\u2019s own line — no contract expected';
         flagColor = '#5a6472';
+      } else if (rc && rc.missingContract && (rec.partners[pk] || {}).contractCoveredBy) {
+        /* covered by another agreement (W5 Distribution: the W5-to-agencies agreement) */
+        flag = (rec.partners[pk].contractCoveredBy === 'agencyAgreement' ? 'covered by the W5-to-agencies agreement' : 'covered by ' + rec.partners[pk].contractCoveredBy) + ' \u2014 no partner contract expected';
+        flagColor = '#5a6472';
       } else if (rc && rc.missingContract) {
         flag = ppl.length ? '⚠ no contract record' : '⚠ no contract record, no people';
         flagColor = '#8a6d00';
